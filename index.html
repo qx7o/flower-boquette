@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For you</title>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#150a14; --ink:#f3d9e2; --heart:#ff5c8a; --glow:#ff2d6f;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{display:flex;align-items:center;justify-content:center;font-family:Georgia,"Times New Roman",serif;cursor:default}
+body.ready{cursor:pointer}
+.stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column}
+#intro{font-size:clamp(2rem,8vw,4rem);letter-spacing:.15em;transition:opacity 1.2s}
+#intro.pulse{animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+.hide{opacity:0;pointer-events:none}
+#heart{font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace;white-space:pre;line-height:1;color:var(--heart);
+  text-shadow:0 0 8px var(--glow);transition:opacity 2.2s}
+#heart span{opacity:0;animation:in 1.8s forwards}
+@keyframes in{to{opacity:1}}
+#flowerCode{font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace;white-space:pre;line-height:1;margin:0;text-shadow:0 0 6px rgba(255,90,140,.45)}
+#flowerCode span{opacity:0;animation:in 1.6s forwards}
+#msg{margin-top:1vh;min-height:1.4em;font-size:clamp(1.6rem,6vw,2.6rem);letter-spacing:.06em;color:#ffc2d6;text-shadow:0 0 10px rgba(255,60,120,.5)}
+#msg.typing::after{content:"|";margin-left:2px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#fw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#flowerCode.spin{animation:spin 18s linear infinite}
+@keyframes spin{from{transform:perspective(1400px) rotateY(0deg)}to{transform:perspective(1400px) rotateY(360deg)}}
+@media (prefers-reduced-motion:reduce){#intro.pulse{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="fw" aria-hidden="true"></canvas>
+<div class="stage"><div id="intro">.</div></div>
+<div class="stage"><pre id="heart" aria-hidden="true" style="margin:0"></pre></div>
+<div class="stage"><pre id="flowerCode" aria-label="A peony flower made of code"></pre><div id="msg"></div></div>
+
+<script>
+(function(){
+  var intro = document.getElementById('intro');
+  var heart = document.getElementById('heart');
+  var fc = document.getElementById('flowerCode');
+  var msg = document.getElementById('msg');
+  var started = false;
+
+  /* ---- 1. intro: . .. ... click... ---- */
+  var steps = ['.', '..', '...'];
+  steps.forEach(function(t, i){ setTimeout(function(){ intro.textContent = t; }, i * 900); });
+  setTimeout(function(){
+    intro.textContent = 'click...';
+    intro.classList.add('pulse');
+    document.body.classList.add('ready');
+  }, 3 * 900);
+
+  document.body.addEventListener('click', function(){
+    if (started || !document.body.classList.contains('ready')) return;
+    started = true;
+    intro.classList.remove('pulse');
+    intro.style.animation = 'none';
+    intro.style.opacity = 0;
+    setTimeout(function(){ intro.style.display = 'none'; showHeart(); }, 900);
+  });
+
+  /* ---- 2. heart made of code ---- */
+  var code = '<html><head><title>love</title></head><body><div class="heart"><script>while(true){ i.love(you); }<\/script><p id="forever">I miss you</p><style>.heart{color:red;}</style></div></body></html> ';
+  function showHeart(){
+    var cols = 60, rows = 34, k = 0, html = '', maxDelay = 6;
+    var fs = Math.min(innerWidth * 0.92 / (cols * 0.6), innerHeight * 0.72 / rows);
+    heart.style.fontSize = fs + 'px';
+    for (var r = 0; r < rows; r++){
+      for (var c = 0; c < cols; c++){
+        var x = (c / (cols - 1) - 0.5) * 2.7;
+        var y = (0.5 - r / (rows - 1)) * 2.55 + 0.05;
+        var v = Math.pow(x*x + y*y - 1, 3) - x*x*y*y*y;
+        if (v <= 0){
+          var ch = code.charAt(k++ % code.length);
+          if (ch === '<') ch = '&lt;'; else if (ch === '&') ch = '&amp;';
+          var d = (Math.random() * maxDelay).toFixed(2);
+          html += '<span style="animation-delay:' + d + 's">' + ch + '</span>';
+        } else html += ' ';
+      }
+      html += '\n';
+    }
+    heart.innerHTML = html;
+    /* hold, then fade the heart away, then bloom */
+    setTimeout(function(){ heart.style.opacity = 0; }, (maxDelay + 3) * 1000);
+    setTimeout(bloom, (maxDelay + 3) * 1000 + 2400);
+  }
+
+  /* ---- 3. peony made of code ---- */
+  var fcode = '<peony>bloom();</peony><rose>grow(love);</rose> ';
+  /* bouquet: x,y centre (y-units from top), R radius, hue, saturation, lightness shift, start delay */
+  var flowers = [
+    {x:0,  y:12, R:9,   h:340, s:82, l:0,  d:0},
+    {x:-13,y:16, R:8,   h:25,  s:95, l:4,  d:1.5},
+    {x:13, y:16, R:8,   h:275, s:60, l:6,  d:3},
+    {x:-19,y:24, R:7,   h:205, s:80, l:4,  d:4.5},
+    {x:19, y:24, R:7,   h:170, s:70, l:0,  d:6},
+    {x:-6, y:22, R:7.5, h:45,  s:95, l:6,  d:7.5},
+    {x:7,  y:23, R:7.5, h:355, s:85, l:-4, d:9},
+    {x:-15,y:31, R:7,   h:310, s:75, l:2,  d:10.5},
+    {x:15, y:31, R:7,   h:12,  s:90, l:8,  d:12},
+    {x:0,  y:31, R:7.5, h:340, s:14, l:14, d:13.5}
+  ];
+  var leaves = [{x:6,y:43},{x:-6,y:46},{x:7,y:49},{x:-7,y:52}];
+  var bx = 0, by = 57;
+  function segDist(px, py, ax, ay){
+    var dx = bx - ax, dy = by - ay, t = ((px-ax)*dx + (py-ay)*dy) / (dx*dx + dy*dy);
+    t = Math.max(0, Math.min(1, t));
+    return Math.hypot(px - (ax + t*dx), py - (ay + t*dy));
+  }
+  function bloom(){
+    heart.style.display = 'none';
+    var cols = 90, rows = 59, cx = 45, k = 0, html = '';
+    var fs = Math.min(innerWidth * 0.95 / (cols * 0.6), innerHeight * 0.7 / rows);
+    fc.style.fontSize = fs + 'px';
+    for (var r = 0; r < rows; r++){
+      for (var c = 0; c < cols; c++){
+        var x = (c - cx) * 0.6, col = null, d = 0;
+        /* stems and leaves, drawn first (behind) */
+        for (var i = 0; i < flowers.length; i++){
+          var f = flowers[i];
+          if (r > f.y + f.R * 0.8 && segDist(x, r, f.x, f.y) < 0.55){ col = 'hsl(140,45%,40%)'; d = f.d + 3 + (r - f.y) * 0.08; }
+        }
+        for (var q = 0; q < leaves.length; q++){
+          var lv = leaves[q];
+          if (Math.pow((x - lv.x) / 5, 2) + Math.pow((r - lv.y) / 1.8, 2) <= 1){ col = 'hsl(145,50%,36%)'; d = 11 + q * 0.5; }
+        }
+        /* flowers, later ones in front */
+        for (var j = 0; j < flowers.length; j++){
+          var g = flowers[j], dx = x - g.x, dy = r - g.y;
+          var rad = Math.sqrt(dx*dx + dy*dy), th = Math.atan2(dy, dx);
+          var lim = g.R * (0.8 + 0.2 * Math.abs(Math.cos(4 * th + j)));
+          if (rad <= lim){
+            var t = rad / lim, band = (t * 4) % 1;
+            var L = 36 + g.l + 42 * t - 12 * band;
+            col = 'hsl(' + g.h + ',' + g.s + '%,' + Math.min(92, L).toFixed(0) + '%)';
+            d = g.d + t * 3.5 + (th + Math.PI) / (2 * Math.PI) * 0.8 + Math.random() * 0.3;
+          }
+        }
+        if (col){
+          var ch = fcode.charAt(k++ % fcode.length);
+          if (ch === '<') ch = '&lt;'; else if (ch === '&') ch = '&amp;';
+          html += '<span style="color:' + col + ';animation-delay:' + d.toFixed(2) + 's">' + ch + '</span>';
+        } else html += ' ';
+      }
+      html += '\n';
+    }
+    fc.innerHTML = html;
+    setTimeout(typeMsg, 19500);
+    setTimeout(function(){ fc.classList.add('spin'); startFireworks(); }, 19500);
+  }
+
+  function startFireworks(){
+    var cv = document.getElementById('fw'), ctx = cv.getContext('2d');
+    var dpr = window.devicePixelRatio || 1, W, H, ps = [], rk = [];
+    function size(){ W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); }
+    size(); addEventListener('resize', size);
+    function launch(){
+      var fsz = Math.min(W * 0.95 / 54, H * 0.7 / 59), margin = (W - 54 * fsz * 1.05) / 2;
+      var zone = Math.max(margin - 12, 14), left = Math.random() < 0.5;
+      rk.push({x: left ? 6 + Math.random() * zone : W - 6 - Math.random() * zone, y: H, vy: -(H * 0.008 + Math.random() * H * 0.004),
+               ty: -90, h: Math.floor(Math.random() * 360)});
+    }
+    function boom(x, y, h){
+      /* no explosion: rockets just fly off the top */
+    }
+    function frame(){
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = 'rgba(0,0,0,0.13)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'lighter';
+      for (var i = rk.length - 1; i >= 0; i--){
+        var k = rk[i]; k.y += k.vy;
+        ctx.fillStyle = 'hsl(' + k.h + ',100%,75%)';
+        ctx.fillRect(k.x - 1.5, k.y, 3, 18);
+        if (k.y <= k.ty){ boom(k.x, k.y, k.h); rk.splice(i, 1); }
+      }
+      for (var j = ps.length - 1; j >= 0; j--){
+        var p = ps[j];
+        p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.vx *= 0.975; p.vy *= 0.975; p.life -= 0.0085;
+        if (p.life <= 0){ ps.splice(j, 1); continue; }
+        var tw = Math.random() < 0.08;
+        ctx.fillStyle = tw ? 'rgba(255,255,255,' + p.life.toFixed(2) + ')' : 'hsla(' + p.h + ',100%,66%,' + (p.life * 0.75).toFixed(2) + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y, (0.7 + p.life * 1.3) * p.s, 0, 6.283); ctx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    launch(); setTimeout(launch, 300); setInterval(launch, 750);
+    frame();
+  }
+
+  function typeMsg(){
+    var text = '<3', i = 0;
+    msg.classList.add('typing');
+    (function tick(){
+      msg.textContent = text.slice(0, ++i);
+      if (i < text.length) setTimeout(tick, 450);
+    })();
+  }
+})();
+</script>
+</body>
+</html>
